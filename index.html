@@ -959,6 +959,7 @@ footer .triad{display:block;width:min(440px,100%);height:auto;margin-top:22px}
     </div>
   </div>
   <button id="manage" class="btn sm" type="button" hidden>Manage publications</button>
+  <button id="gaPrefs" type="button" hidden style="text-decoration:underline;margin-top:20px">Analytics preferences</button>
   <div class="fine"><span>© 2026 Senthamil Selvi Poongavanam, Ph.D.</span><span>Chennai, India</span></div>
 </div></footer>
 
@@ -1227,7 +1228,7 @@ function show(i){
   <h3>Source</h3><p class="muted">${esc(w.journal)} · ${w.y}</p><p class="doi">DOI ${esc(w.doi)}</p>
   <a class="btn solid" href="${esc(link(i))}" target="_blank" rel="noopener">${i===21?'Read chapter':'Read publication'} <span class="ar">↗</span></a></div>`
   $('#dcount').textContent=`${String(order.indexOf(i)+1).padStart(2,'0')} / ${order.length}`
-  openDlg($('#paper'));$('#paper').scrollTop=0
+  openDlg($('#paper'));$('#paper').scrollTop=0;window.portfolioMetric?.(i===21?'chapter_open':'publication_open',{publication_doi:w.doi})
 }
 
 /* ---------- lightbox ---------- */
@@ -1519,4 +1520,66 @@ for(const t of ['keydown','pointerdown','touchstart'])addEventListener(t,stop,{p
 addEventListener('scroll',()=>{if(!active)cur=target=scrollY},{passive:true})
 })()
 </script>
+<style>
+#visitorChoices{position:fixed;z-index:120;bottom:16px;right:16px;width:min(415px,calc(100vw - 32px));max-height:72vh;overflow:auto;padding:20px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);font-size:15px;color:var(--text)}
+#visitorChoices[hidden]{display:none!important}
+#visitorChoices h2{font:500 24px/1.25 var(--display);color:var(--ink);margin-bottom:8px}
+#visitorChoices a{text-decoration:underline}
+#visitorChoices div{display:flex;gap:10px;margin-top:14px}
+#visitorChoices button{padding:10px;flex:1;text-align:center;background:var(--bg2);border:1px solid var(--line);border-radius:25px;color:var(--ink)}
+#visitorChoices button:hover{border-color:var(--mint-ink)}
+</style>
+<aside hidden id="visitorChoices" aria-labelledby="visitorHeading">
+<h2 id="visitorHeading">Optional analytics</h2>
+<p>May I use Google Analytics cookies to count visits, publication views and CV link clicks? Google receives device and visit information. You can use the full site either way. Change your choice in the footer. <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">Google’s data use ↗</a></p>
+<div><button id="gaNo">Decline</button><button id="gaYes">Accept</button></div>
+</aside>
+<script id="portfolioAnalytics">
+(()=>{
+const id='GTM-PX379S4X',key='portfolio.analytics.v1',host='senthamilselvi-microbiologist.github.io'
+if(location.protocol!=='https:'||location.hostname!==host)return
+const get=k=>document.getElementById(k),panel=get('visitorChoices'),settings=get('gaPrefs')
+let active=false,choice=''
+function start(){
+ if(active)return
+ active=true
+ 
+ window.dataLayer=window.dataLayer||[]
+ window.gtag=function(){window.dataLayer.push(arguments)}
+ const g=window.gtag
+ g('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'})
+ g('js',new Date())
+ window.dataLayer.push({'gtm.start':Date.now(),event:'gtm.js'})
+ const script=document.createElement('script')
+ script.async=true;script.src='https://www.googletagmanager.com/gtm.js?id='+id
+ document.head.appendChild(script)
+}
+window.portfolioMetric=(name,params={})=>{if(active)window.dataLayer.push({event:name,publication_doi:params.publication_doi||''})}
+document.addEventListener('click',e=>{
+ if(e.target.closest('a[href^="https://docs.google.com/forms/"]'))window.portfolioMetric('cv_request_click')
+},true)
+function decide(ok){
+ panel.hidden=true
+ try{localStorage.setItem(key,ok?'yes':'no')}catch{}
+ if(ok){start();return}
+ const wasActive=active
+ active=false
+ if(wasActive)window.gtag('consent','update',{analytics_storage:'denied'})
+ 
+ for(const name of document.cookie.split(';').map(v=>v.trim().split('=')[0]).filter(v=>/^_ga(?:_[A-Z0-9]+)?$/.test(v))){
+  for(const domain of ['', '; Domain='+host])document.cookie=name+'=; Max-Age=0; Path=/'+domain
+ }
+ if(wasActive)location.reload()
+}
+get('gaYes').onclick=()=>decide(true)
+get('gaNo').onclick=()=>decide(false)
+settings.hidden=false
+settings.onclick=()=>{panel.hidden=false;get('gaNo').focus()}
+try{choice=localStorage.getItem(key)}catch{}
+window.addEventListener('storage',e=>{if(e.key===key&&e.newValue==='no'&&active)location.reload()})
+if(choice==='yes')start()
+else if(choice!=='no')panel.hidden=false
+})()
+</script>
+
 </body></html>
